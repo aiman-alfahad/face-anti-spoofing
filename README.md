@@ -1,5 +1,7 @@
 # Face Anti-Spoofing: Colour-Texture LBP for Presentation-Attack Detection
 
+[![tests](https://github.com/aiman-alfahad/face-anti-spoofing/actions/workflows/tests.yml/badge.svg)](https://github.com/aiman-alfahad/face-anti-spoofing/actions/workflows/tests.yml) ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 **[▶ Live demo](https://aiman-alfahad.github.io/face-anti-spoofing/)** — generate synthetic bona fide / print / replay faces in your browser, see their LBP histograms live and score them with a small linear SVM exported from this code (synthetic data only).
 
 A small, fully reproducible Python pipeline for **face presentation-attack detection (PAD)**, sometimes called liveness or anti-spoofing. It uses hand-crafted texture descriptors: uniform Local Binary Patterns computed per channel in grayscale, HSV and YCbCr, plus optional LPQ and FFT features. A linear classifier sits on top, and evaluation follows **ISO/IEC 30107-3** (APCER per attack type, BPCER, ACER, plus HTER and EER).
