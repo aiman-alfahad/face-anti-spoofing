@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face Anti-Spoofing: colour-texture LBP demo</title>
+<meta name="description" content="Interactive demo of texture-based face presentation-attack detection (LBP colour texture, linear SVM, ISO/IEC 30107-3 metrics) on synthetic data.">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--text:#1b1f24;--muted:#57606a;--border:#d8dee4;--accent:#0969da;--ok:#1a7f37;--bad:#cf222e;--warn-bg:#fff8c5;--warn-bd:#d4a72c;--c0:#0969da;--c1:#bf3989;--c2:#1a7f37;--grid:#e5e9ee}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--text:#e6edf3;--muted:#9da7b3;--border:#30363d;--accent:#4493f8;--ok:#3fb950;--bad:#f85149;--warn-bg:#2d2a14;--warn-bd:#9e7c1c;--c0:#4493f8;--c1:#db61a2;--c2:#3fb950;--grid:#262c34}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:16px}
+header h1{font-size:1.6rem;line-height:1.25;margin:.4em 0 .2em}
+header p{margin:.3em 0;color:var(--muted)}
+a{color:var(--accent)}
+h2{font-size:1.25rem;margin:1.6em 0 .5em;padding-bottom:.25em;border-bottom:1px solid var(--border)}
+h3{font-size:1.02rem;margin:1em 0 .4em}
+.warn{background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:8px;padding:10px 12px;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:10px 0 14px}
+.controls label{display:flex;gap:8px;align-items:center;color:var(--muted)}
+button,select,input[type=file]{font:inherit;color:var(--text)}
+button,select{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:150px;accent-color:var(--accent)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.grid3{grid-template-columns:1fr}}
+.sample h3{margin:0 0 6px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.sample h3 small{color:var(--muted);font-weight:400}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pics figure{margin:0}
+.pics figcaption{font-size:.78rem;color:var(--muted);text-align:center}
+canvas.px{width:100%;aspect-ratio:1/1;image-rendering:pixelated;image-rendering:crisp-edges;border-radius:6px;border:1px solid var(--border);display:block;background:#000}
+canvas.hist{width:100%;height:120px;display:block;margin-top:8px}
+.score{margin-top:8px;font-size:.88rem}
+.bar{position:relative;height:14px;border-radius:7px;background:var(--grid);overflow:hidden;margin:4px 0}
+.bar .fill{position:absolute;top:0;bottom:0;left:0;border-radius:7px}
+.bar .thr{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text)}
+.verdict{font-weight:700}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:.86rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--border);padding:5px 7px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{background:var(--grid)}
+tr.best td{font-weight:700}
+canvas.chart{width:100%;height:300px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.82rem;color:var(--muted);margin:4px 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+dl{margin:.5em 0}dt{font-weight:700;margin-top:.6em}dd{margin:.15em 0 0 1em}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--grid);padding:1px 4px;border-radius:4px}
+footer{margin:2.5em 0 1em;color:var(--muted);font-size:.85rem;border-top:1px solid var(--border);padding-top:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Face anti-spoofing with colour-texture LBP</h1>
+<p>Interactive demo of a small, reproducible face <b>presentation-attack detection (PAD)</b> pipeline: uniform Local Binary Patterns in Gray / HSV / YCbCr, FFT band energies, a linear SVM and ISO/IEC 30107-3 metrics.</p>
+<p>By Aiman Mohammed Ali Al-Fahad · Code: <a href="https://github.com/aiman-alfahad/face-anti-spoofing">github.com/aiman-alfahad/face-anti-spoofing</a> · MIT licence</p>
+</header>
+
+<div class="warn"><b>Synthetic data only.</b> Every image on this page is procedurally generated, and every number comes from a synthetic dataset. Nothing here measures how well the method detects real spoofs. Everything runs locally in your browser; nothing is uploaded.</div>
+
+<h2>1 · Try it</h2>
+<p class="small muted">One synthetic “face” is rendered, then recaptured as a <b>print attack</b> (reduced gamut and contrast, paper tint, rotated halftone screen, ink blur) and a <b>replay attack</b> (display gamma and colour cast, sub-pixel grid, moiré bands, glare). All three go through the same simulated camera (white balance, exposure, defocus, sensor noise, JPEG). The LBP histograms and the liveness score are computed live in JavaScript.</p>
+<div class="controls">
+<button class="primary" id="gen" type="button">Generate new face</button>
+<label for="sev">Attack strength <input type="range" id="sev" min="0" max="2.5" step="0.05" value="1.2"><output id="sevv">1.20</output></label>
+<label for="space">LBP colour space <select id="space"><option value="gray">Gray</option><option value="hsv" selected>HSV</option><option value="ycbcr">YCbCr</option></select></label>
+<label for="file" title="Your image is scaled to 64×64 in the browser and never leaves your device">Own image <input type="file" id="file" accept="image/*"></label>
+</div>
+<div class="grid3" id="samples"></div>
+<p class="small muted" id="seedinfo"></p>
+<p class="small muted"><b>Honest notes.</b> The JavaScript generator is a simplified port of <code>fas.datasets.SyntheticFASGenerator</code> (its own random numbers, a fixed attack strength from the slider and a hand-written JPEG approximation instead of Pillow), so its images look similar but are not identical to the Python training data, and the score on them is only indicative. As a rough check, on 100 JS-generated faces the model labelled 88 of the 100 bona fide images correctly; at strength 1.2 it caught 80 print and 91 replay attacks, at strength 0.5 only 60 and 76. At low strength, attacks are deliberately hard to tell apart and the model will make mistakes. A photo you load yourself is not face-cropped like real PAD data, so its score means nothing.</p>
+
+<h3>The web model</h3>
+<div class="card small" id="modelinfo"></div>
+
+<h2>2 · Results of the full pipeline (synthetic data — not real-world performance)</h2>
+<p class="small" id="resintro"></p>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">Test ACER / HTER / EER per feature set (linear SVM, %)</h3><div class="legend" id="lg1"></div><canvas class="chart" id="chart1" role="img" aria-label="Bar chart of ACER, HTER and EER per feature set"></canvas></div>
+<div class="card"><h3 style="margin-top:0">APCER per attack type and BPCER (linear SVM, %)</h3><div class="legend" id="lg2"></div><canvas class="chart" id="chart2" role="img" aria-label="Bar chart of APCER print, APCER replay and BPCER per feature set"></canvas></div>
+</div>
+<h3>Full table (test set, %, threshold fixed at the devel-set EER point)</h3>
+<div class="tablewrap card" style="padding:0"><table id="restable"></table></div>
+<p class="small muted">Each test set has 300 bona fide and 150 images per attack type, so one image is worth 0.33–0.67 points; differences of 1–3 points are within noise. The numbers are copied from <code>results/metrics.json</code>, produced by <code>python run_demo.py</code>.</p>
+
+<h2>3 · What is measured</h2>
+<dl>
+<dt>PAD (presentation-attack detection)</dt>
+<dd>Deciding whether the face in front of the camera is a live person (<i>bona fide</i>) or a presentation attack: a printed photo, a phone or tablet replay, a mask. Texture methods look for recapture traces such as halftone dots, screen pixel grids, moiré, colour-gamut loss and blur.</dd>
+<dt>Uniform LBP</dt>
+<dd>Each pixel is compared with its 8 neighbours on a circle of radius 1 (diagonals bilinearly interpolated), giving an 8-bit code. Codes with at most two 0/1 transitions are “uniform” and get their own bin (58 bins); all others share one bin, for 59 bins per channel. Colour-texture LBP (Boulkenafet et al. 2015/16) builds one histogram per channel of HSV and YCbCr, because recapture changes chroma more than luminance.</dd>
+<dt>APCER — Attack Presentation Classification Error Rate</dt>
+<dd>Share of attack presentations of one type (e.g. print) wrongly accepted as bona fide. ISO/IEC 30107-3 asks for one APCER per attack type; the overall APCER is the worst one.</dd>
+<dt>BPCER — Bona fide Presentation Classification Error Rate</dt>
+<dd>Share of genuine presentations wrongly rejected as attacks.</dd>
+<dt>ACER — Average Classification Error Rate</dt>
+<dd>(APCER<sub>max</sub> + BPCER) / 2. Widely reported in papers, although the 2017 standard prefers APCER and BPCER reported separately.</dd>
+<dt>HTER and EER</dt>
+<dd>HTER is (FAR + FRR) / 2 with all attacks pooled at a fixed threshold (here chosen on the devel set). EER is the error where pooled APCER equals BPCER on a set, without a fixed threshold.</dd>
+</dl>
+
+<footer>
+© 2026 Aiman Mohammed Ali Al-Fahad · MIT licence · Source, tests and the Python pipeline: <a href="https://github.com/aiman-alfahad/face-anti-spoofing">github.com/aiman-alfahad/face-anti-spoofing</a> · This page is a single static file with no external resources.
+</footer>
+</main>
+
+<script id="fas-data">
+var FAS_MODEL = /*MODEL_JSON_START*/{"description":"Linear SVM on uniform LBP(8,1) of HSV+YCbCr channels + 9 FFT band features (gray). Trained on SYNTHETIC data (seed 2020) with fas/ code; not a real-world model.","features":["lbp_r1:hsv(h,s,v)","lbp_r1:ycbcr(y,cb,cr)","fft_band_energy(gray, 8 bands + peak)"],"n_features":363,"sqrt_features":true,"mean":[0.124635247,0.0815837272,0.0217531179,0.045170367,0.106786075,0.0492567384,0.138859994,0.0221163654,0.0493644556,0.0709122267,0.118895916,0.0790720366,0.0447606698,0.139902892,0.119287091,0.186544381,0.0205855039,0.0436245602,0.0700439731,0.140559666,0.0842620409,0.0852043625,0.106289463,0.0488178641,0.13634383,0.13927118,0.224482759,0.0815401779,0.085420415,0.0205392823,0.0448579781,0.0697220886,0.140703532,0.082949656,0.081982288,0.07298727,0.0481757474,0.138082686,0.139379674,0.223276713,0.0825618496,0.085838496,0.067416383,0.11712802,0.0806687056,0.0822884176,0.054738293,0.116071283,0.18273614,0.0802927985,0.0868723481,0.0812018953,0.0825482385,0.0718404975,0.0817539556,0.0833745866,0.0542051331,0.468843361,0.259045343,0.19855318,0.111395349,0.0348005673,0.0821667917,0.121488718,0.0835706608,0.13884636,0.0347612747,0.0828572915,0.105606455,0.147088426,0.11202989,0.0814512971,0.138717296,0.148353554,0.140104418,0.0345397621,0.0806911855,0.113606396,0.164213759,0.119216762,0.0975057783,0.121260679,0.0830617342,0.139404943,0.165166554,0.161135558,0.0952218091,0.0614480497,0.0343972947,0.0807737874,0.114757065,0.167234276,0.118820286,0.0962537668,0.116142036,0.082846138,0.13836038,0.166532307,0.162367302,0.0960997074,0.0622721996,0.10521612,0.147188878,0.118764804,0.0956074692,0.105783642,0.145997681,0.140957494,0.0964380886,0.0616238851,0.119031079,0.096900446,0.116658642,0.0959087344,0.0618671696,0.105608078,0.272426919,0.318487976,0.167319248,0.107686716,0.0184669184,0.0673202202,0.109444526,0.0665331905,0.144033959,0.0181737892,0.0667139335,0.0820754438,0.15339162,0.108791296,0.0688776794,0.146078755,0.153663376,0.152346591,0.0191544714,0.069312005,0.0929989497,0.175675581,0.117023397,0.0948340007,0.109735085,0.0677793987,0.145650686,0.175095672,0.173623763,0.0982368547,0.0716890603,0.0191953502,0.0676759379,0.089939858,0.174769742,0.116797382,0.0944873478,0.103326209,0.0681594487,0.144676218,0.172171424,0.169279311,0.0969660145,0.0696726149,0.0837922402,0.154327234,0.116222859,0.09642208,0.0998774229,0.154770217,0.15204777,0.0937278836,0.069643829,0.116709976,0.0942033877,0.102307615,0.0981781931,0.071040736,0.100265273,0.280770904,0.303467832,0.20369227,0.115208188,0.0339899581,0.0789899897,0.117138415,0.0779511183,0.136705831,0.0339667735,0.0776975285,0.0972871977,0.149621148,0.115871937,0.0795609398,0.138249529,0.148929583,0.136835416,0.0345594133,0.0803055039,0.102844492,0.164115389,0.12087359,0.0905572303,0.117565061,0.07945396,0.138831713,0.163368351,0.150118559,0.0963205082,0.0590932208,0.0338791833,0.0787139725,0.10195871,0.164826808,0.120397204,0.0895806813,0.109156863,0.0793263911,0.137302938,0.162318005,0.149188494,0.0956860561,0.058766342,0.0998811691,0.151280827,0.120035036,0.0948029435,0.109954359,0.151896302,0.137750794,0.0891830994,0.0579923703,0.12078687,0.0895685471,0.109287075,0.0961018683,0.0590112558,0.110019906,0.261300641,0.318041514,0.100492321,0.0666469373,0.0241421754,0.0413346766,0.0917912672,0.0465315464,0.138139832,0.0240886291,0.0444536382,0.0736973701,0.131387829,0.0694961836,0.0409050784,0.138149218,0.12943886,0.19247408,0.024475697,0.0412834923,0.0726786379,0.152120062,0.0834441981,0.0752782153,0.0918989067,0.0448858247,0.138863772,0.155451876,0.232308499,0.0772283407,0.0872720759,0.0235514177,0.0411378123,0.0734596923,0.151771068,0.0844656793,0.0797752743,0.0527985686,0.0461980829,0.141325962,0.155014084,0.235225067,0.0775979568,0.0826513042,0.0735230134,0.1341966,0.0872534612,0.0792517354,0.0375246085,0.13122726,0.192124891,0.0807382676,0.0850451901,0.0845206399,0.075883745,0.0519880969,0.0784107238,0.0871748971,0.0368390179,0.454721577,0.223512964,0.096033739,0.0637564034,0.0217963915,0.0396531461,0.0901121382,0.0452469906,0.142275359,0.0232261251,0.0455762777,0.0750602505,0.131378994,0.0678799166,0.0414280722,0.144837068,0.131679957,0.190994702,0.0221354053,0.0409258194,0.0758781424,0.158548572,0.0848345708,0.0775722035,0.0892361633,0.0449034187,0.14204432,0.156226392,0.240645134,0.0801907998,0.0901481124,0.02208992,0.0395208779,0.0734974093,0.154500763,0.0845227966,0.0796103048,0.0536902924,0.0446078863,0.139530649,0.150573464,0.228990149,0.0773368363,0.0829894916,0.0748680313,0.130499102,0.0824802873,0.075120038,0.0370092413,0.13069755,0.190537556,0.0784425935,0.0819194758,0.0839366269,0.0752690811,0.0521709766,0.0771943282,0.0882279962,0.03771515,0.449607773,0.213584323,-1.18625102,-1.77812691,-2.05674241,-2.16902231,-2.33545212,-2.48973145,-2.53968926,-2.5875328,2.34327396],"scale":[0.0478804562,0.0296076622,0.0150818068,0.0225336392,0.0310423326,0.0239427115,0.0464195363,0.0156911283,0.0241993753,0.0330492121,0.053034762,0.0292590801,0.0224852737,0.0487497599,0.0535801522,0.0597864218,0.0147330431,0.0214247645,0.0352905094,0.0630629691,0.0406297381,0.0311784081,0.0300130146,0.0233307139,0.0471060468,0.0630787485,0.0683971045,0.0311656858,0.0304607686,0.0152448114,0.0218186902,0.0351659656,0.0620324452,0.0395379542,0.0283863729,0.0268560145,0.0227820336,0.0483030967,0.0611035434,0.063882017,0.0298824072,0.0306796226,0.027768837,0.0523823709,0.0370923339,0.0306414876,0.0246232287,0.0500430244,0.0559173834,0.0297753803,0.0326591281,0.0370100673,0.0283958181,0.0264169877,0.0299344076,0.0317190974,0.0246405278,0.163162211,0.0698786309,0.068568783,0.0241132915,0.014467755,0.0170390246,0.0222972731,0.0174085835,0.0348022386,0.0143065862,0.0179460539,0.0237080215,0.0420801076,0.0240504211,0.0168342938,0.0344681448,0.0414307744,0.03856999,0.0146125227,0.0167860034,0.0253286476,0.0488386267,0.0276004112,0.0196569847,0.0230495036,0.0176631428,0.0352449582,0.0484874844,0.0507192871,0.0192360401,0.0204161316,0.0142314949,0.0170453798,0.0260038975,0.0507668054,0.0265733191,0.0195520177,0.0236134205,0.0174966399,0.0348999692,0.049448868,0.0485617456,0.0194335469,0.0215709368,0.0247617481,0.0441605992,0.0275065549,0.0191825463,0.0249433205,0.0421846367,0.0431488202,0.0196965434,0.0212903082,0.0271732082,0.0198372252,0.0242172974,0.0195622113,0.0217108432,0.025078513,0.060454237,0.0765924129,0.0863359009,0.0307016775,0.0149350419,0.0196810263,0.0319114465,0.0197686369,0.0393535705,0.0147270659,0.0196526448,0.0233101876,0.0530370543,0.0312094103,0.0209380237,0.0406370753,0.0525134979,0.0489777857,0.014954495,0.0197616205,0.0262924415,0.0612375678,0.0331990574,0.0229276333,0.032243397,0.0197900253,0.0390983399,0.0591199194,0.0563943081,0.023150769,0.025929388,0.0146525914,0.0195289311,0.0255287455,0.0595073555,0.0325454156,0.0217072473,0.0303549446,0.0201573482,0.0392174471,0.0577064335,0.0557443759,0.0217521419,0.0251435709,0.023972501,0.0512661095,0.0313910277,0.0218278662,0.0298387656,0.054397773,0.0486303708,0.0221392081,0.0242056744,0.0313170668,0.0220989778,0.0301980807,0.0218854998,0.0260330474,0.0298167067,0.0657053781,0.103794091,0.0845639698,0.0296844474,0.0171754163,0.0205648349,0.0304317984,0.0203106773,0.04096732,0.0166841325,0.0213009114,0.0296849275,0.0553729691,0.0302433198,0.0210257588,0.0423262038,0.0554754326,0.0491080944,0.0171371016,0.0208753804,0.0306750792,0.0617018684,0.0351309211,0.0222041246,0.0316884644,0.0211002244,0.0408878785,0.0600612011,0.0548503079,0.0232527695,0.0258738286,0.0174799355,0.0212634293,0.0316655105,0.0610458108,0.0350759137,0.0212433855,0.0320878236,0.0217549829,0.0402877475,0.0586217602,0.0579822383,0.0233175985,0.0259228466,0.0318371854,0.0543502378,0.033899395,0.0232430096,0.0296288315,0.0585094099,0.0479026421,0.0227123539,0.0249983657,0.034182203,0.0214061811,0.0321310111,0.0229149925,0.0258346451,0.0300772113,0.0713259638,0.100847747,0.0451149117,0.027627292,0.0169383912,0.0226035561,0.0298939581,0.0242134126,0.0443223791,0.016937834,0.0227553067,0.0347320414,0.0603570949,0.0274567649,0.0212437668,0.0480583821,0.0610727936,0.0568971656,0.0172378111,0.0228587029,0.0377810309,0.071098122,0.0404014742,0.0289879448,0.028017732,0.0233101254,0.0478842568,0.0730486256,0.0675559436,0.0292193109,0.0330907313,0.0170402645,0.0222696914,0.0375377761,0.0709351345,0.0399233042,0.028066777,0.0264246719,0.0234244801,0.0494778901,0.0729758352,0.0660928592,0.0288535727,0.0280248799,0.0326949375,0.0619330722,0.0418215615,0.0307078888,0.0220989995,0.0603759692,0.0578371586,0.0297065107,0.0312582753,0.0404443396,0.0292402811,0.0246141681,0.0303158278,0.0337979196,0.0220064674,0.17022399,0.0642560772,0.0471309824,0.0273065607,0.0166484808,0.0217939102,0.0271697732,0.0233929357,0.0517103013,0.0183640425,0.0230946926,0.0349957096,0.063607584,0.0276228983,0.0225091022,0.0493622917,0.0631300046,0.0594805298,0.0171948768,0.0216088736,0.0399494527,0.0753087202,0.0410581282,0.0291987521,0.0281444502,0.0227296012,0.0482602091,0.0740982924,0.0727005879,0.0313621995,0.0341299637,0.016923428,0.0222774803,0.0375274726,0.0763850941,0.0417117716,0.0307122683,0.0229846898,0.0227773573,0.0486068265,0.0721776455,0.067858589,0.031841758,0.0313185317,0.0339611941,0.0636568174,0.0398606112,0.0298564204,0.0226569463,0.0618130729,0.0604683211,0.0293454298,0.0305048407,0.0397954133,0.0289143493,0.0239993602,0.0291681758,0.0347090931,0.0215218511,0.174903738,0.0667133844,0.227935911,0.210459195,0.201783662,0.243439348,0.293629871,0.272453529,0.355873145,0.344804194,0.239277848],"coef":[0.0796883165,0.099536953,-0.0144686949,-0.0696625523,0.00416919877,0.0204408459,-0.0338774108,-0.0605838567,-0.0135171251,0.0873280032,0.0211608446,-0.0135914727,-0.0271450875,0.0386276565,-0.0128407885,0.0326176266,-0.043371292,0.00674484693,-0.0105394552,-0.0436366888,0.0280502752,0.0456474009,0.00369621168,0.0685048273,-0.0271865841,0.0181580962,0.0964162383,-0.10368194,0.0221791332,0.0172259955,-0.00528515056,0.00760570724,0.0293841582,0.0796679273,-0.000776857057,0.0286461317,-0.0414558941,0.0222298356,0.116875573,0.0271215737,-0.0254104522,-0.0101448339,0.0250058338,0.0138203598,-0.0381802498,-0.0838556733,-0.0204844702,0.0138346073,0.022733225,0.0326411809,-0.00843639107,0.0537660931,-0.0225304042,-0.0132850993,0.0248651288,-0.0126166985,0.0946852629,-0.0428632802,0.0299181813,-0.0632084879,0.0439376718,0.00876687817,-0.00350990603,0.00296405241,-0.0439688453,0.0122811448,0.0633033121,-0.0504466291,0.118812615,-0.040076888,0.0188876887,-0.0722519487,0.0455190457,-0.0034319407,-0.0616895035,-0.00283803458,0.0465829956,0.0441780982,-0.0427852052,-0.0267208803,-0.0437279733,-0.0677217213,-0.0271382244,0.0254380023,0.0266978658,0.0207788683,-0.0694292585,0.0292234469,-0.0569950293,-0.0198308544,-0.0192884907,0.00665160465,-0.00508372037,0.0441856868,-0.00639648415,-0.0527599028,-0.0136643456,-0.00621432471,-0.00400996812,0.0640588891,0.00999766201,0.0203838499,0.018871214,-0.0668630278,0.0299998996,-0.010882979,0.00381474934,-0.0193377811,0.0319040767,-0.0158070437,0.0163911197,0.0146902129,0.021801356,0.0246823971,0.0239857861,-0.0324628587,0.000878042904,-0.0425621107,-0.0130482278,0.0541617874,-0.0673028182,0.0279333778,0.080267357,-0.0159056953,-0.0301605611,-0.0369135538,0.066917497,-0.0506639806,-0.0408119662,0.0488994221,0.0272149104,-0.0244286227,0.121700434,0.0606015972,0.128308108,-0.0842620842,-0.0102093567,0.0728239286,-0.0108805303,0.00777380589,0.0222109495,0.011385457,0.0436194225,0.0486715325,-0.0660580374,0.0490516532,0.0674869862,-0.0211234586,0.00640886999,-0.0811356767,0.0936651344,-0.112775095,0.0329318975,-0.0269376695,-0.0362651995,0.0155056482,0.0761948089,0.0592415105,-0.0385982179,0.0730048143,-0.0734281451,0.0785859174,-0.0556080016,0.126130118,0.0417987268,0.144834335,0.0143039186,0.0219406087,0.0116130077,-0.0100010412,0.0358581057,-0.0951889438,-0.00368576512,0.0477890827,-0.00307851623,-0.0129928286,0.0118818813,0.032175921,0.00182359568,0.130362301,0.0310118849,0.0368897162,-0.00592803561,0.00529499893,0.133735938,-0.0120101447,-0.00226875386,0.0268780421,0.0153550137,0.0709157622,-0.0348322391,0.0722237179,0.096178847,0.106779853,0.0364915939,0.0158141141,0.0462196268,-0.0758983252,0.053600134,-0.0261211446,0.0867290746,-0.00120448841,0.020759242,0.0344901268,0.0325758556,0.0877681558,0.135545341,0.0361579547,-0.0335864397,0.0968569703,-0.0594100225,-0.0552015042,-0.0387144564,0.0395765262,-0.0160498231,0.0501983244,0.0902713601,0.0493397071,0.0846874261,0.0555401137,0.0741712405,-0.0146986166,0.0422832526,0.00832852717,0.0483164285,0.0423135445,0.0198662947,0.0648565561,-0.0710217567,-0.0702045988,0.0120423566,0.00298427798,0.0591906336,0.0123975604,0.00858020653,0.00298874668,0.00903996936,-0.00469340546,-0.0314394401,0.0259766123,0.0952231657,0.026689607,0.0403805583,-0.017867882,0.056124273,-0.0493031624,-0.033315219,-0.026214366,-0.0275820538,0.0226261655,-0.0648814655,-0.0130029727,0.0140562349,0.0533395572,-0.0202702151,0.044781785,-0.00235091539,0.0561894623,0.0236276136,-0.0244092012,-0.0228586647,0.0235402246,0.0517488692,-0.00552318934,-0.000468415259,-0.0384826756,0.0246046397,0.0213201182,0.024955728,-0.0354591514,0.00231300597,0.0810815203,0.0324142393,0.0183886938,0.0468810124,0.0348617453,-0.00829025922,0.0161856093,-0.0707951313,0.000878637126,0.106422358,0.020103826,0.0100974459,0.0351231591,0.0227311995,-0.00373296364,0.0367956264,0.0550699293,-0.0543488333,0.0567042613,-0.0793690609,0.00558414557,-0.0355813998,-0.0513767439,-0.00090274396,0.0110824509,0.0353665087,0.00764471199,-0.0109082152,-0.0301026328,0.0472263069,0.0267968344,-0.0575356221,0.0119926346,-0.0710961039,-0.00858381867,-0.00264400805,-0.0337830508,0.0138653279,0.0116583923,-0.0520261855,-0.0327128581,0.0541888099,0.0238567115,0.038375531,0.0457595102,0.0439672339,0.0437669767,-0.0675797973,0.0122792273,0.0743933984,0.0221585464,0.0543329865,0.0266881463,-0.0743172745,0.0697662152,-0.0483855234,0.0149917803,0.0417466129,0.0317467671,-0.0247933206,-0.0162904213,0.00561766716,0.0118183514,0.049598604,0.0632387632,0.0289622023,0.0073061395,-0.0146224525,0.0757516866,-0.00904906523,0.00495780844,-0.0566094412,0.0596814843,0.0183625197,-0.0448816485,-0.010682066,-0.00462117064,0.0197773327,-0.0427940892,0.0487288528,-0.0481096021,-0.0329272355,0.0487377091,-0.0677620044,-0.0528582579,0.137926215,0.154843178,0.0705821509,0.00944915125,-0.143608362,-0.191007196,0.0144963632],"intercept":-0.4946594159515413,"threshold":0.09595411601505277,"C":0.01,"devel_EER":0.12,"test":{"threshold":0.096,"APCER_print":0.0933,"APCER_replay":0.1667,"APCER_max":0.1667,"APCER_pooled":0.13,"BPCER":0.1333,"ACER":0.15,"HTER":0.1317,"EER_on_this_set":0.13,"AUC":0.9408},"data":{"generator":"fas.datasets.SyntheticFASGenerator","seed":2020,"severity":2.0,"per_split":"300 bona fide + 150 print + 150 replay"}}/*MODEL_JSON_END*/;
+var FAS_RESULTS = /*RESULTS_JSON_START*/{"warning":"SYNTHETIC procedurally generated data - these numbers do NOT reflect real-world PAD performance.","config":{"n_bona_fide_per_split":300,"n_per_attack_type_per_split":150,"seed":2020,"severity":2.0},"results":{"svm":{"gray":{"dim":118,"devel_EER":0.15,"APCER_print":0.14,"APCER_replay":0.1867,"APCER_max":0.1867,"BPCER":0.1433,"ACER":0.165,"HTER":0.1533,"EER_on_this_set":0.1567,"AUC":0.9069},"hsv":{"dim":354,"devel_EER":0.1633,"APCER_print":0.1133,"APCER_replay":0.1533,"APCER_max":0.1533,"BPCER":0.16,"ACER":0.1567,"HTER":0.1467,"EER_on_this_set":0.1467,"AUC":0.9296},"ycbcr":{"dim":354,"devel_EER":0.1567,"APCER_print":0.1,"APCER_replay":0.1733,"APCER_max":0.1733,"BPCER":0.18,"ACER":0.1767,"HTER":0.1583,"EER_on_this_set":0.15,"AUC":0.9197},"hsv+ycbcr":{"dim":708,"devel_EER":0.15,"APCER_print":0.0667,"APCER_replay":0.1667,"APCER_max":0.1667,"BPCER":0.1667,"ACER":0.1667,"HTER":0.1417,"EER_on_this_set":0.1267,"AUC":0.9304},"fft":{"dim":9,"devel_EER":0.1867,"APCER_print":0.1267,"APCER_replay":0.2,"APCER_max":0.2,"BPCER":0.1667,"ACER":0.1833,"HTER":0.165,"EER_on_this_set":0.1667,"AUC":0.9177},"lpq-gray":{"dim":256,"devel_EER":0.1933,"APCER_print":0.2933,"APCER_replay":0.1333,"APCER_max":0.2933,"BPCER":0.2567,"ACER":0.275,"HTER":0.235,"EER_on_this_set":0.2333,"AUC":0.8539},"hsv+ycbcr+fft":{"dim":717,"devel_EER":0.14,"APCER_print":0.0667,"APCER_replay":0.1467,"APCER_max":0.1467,"BPCER":0.13,"ACER":0.1383,"HTER":0.1183,"EER_on_this_set":0.1167,"AUC":0.9384}},"logreg":{"gray":{"dim":118,"devel_EER":0.1467,"APCER_print":0.14,"APCER_replay":0.18,"APCER_max":0.18,"BPCER":0.1433,"ACER":0.1617,"HTER":0.1517,"EER_on_this_set":0.1567,"AUC":0.9065},"hsv":{"dim":354,"devel_EER":0.1567,"APCER_print":0.1,"APCER_replay":0.2267,"APCER_max":0.2267,"BPCER":0.2,"ACER":0.2133,"HTER":0.1817,"EER_on_this_set":0.1733,"AUC":0.9098},"ycbcr":{"dim":354,"devel_EER":0.16,"APCER_print":0.0867,"APCER_replay":0.1667,"APCER_max":0.1667,"BPCER":0.1833,"ACER":0.175,"HTER":0.155,"EER_on_this_set":0.15,"AUC":0.9214},"hsv+ycbcr":{"dim":708,"devel_EER":0.1433,"APCER_print":0.0933,"APCER_replay":0.1667,"APCER_max":0.1667,"BPCER":0.14,"ACER":0.1533,"HTER":0.135,"EER_on_this_set":0.1333,"AUC":0.9367},"fft":{"dim":9,"devel_EER":0.1867,"APCER_print":0.1867,"APCER_replay":0.2,"APCER_max":0.2,"BPCER":0.1433,"ACER":0.1717,"HTER":0.1683,"EER_on_this_set":0.17,"AUC":0.9137},"lpq-gray":{"dim":256,"devel_EER":0.19,"APCER_print":0.2867,"APCER_replay":0.1267,"APCER_max":0.2867,"BPCER":0.2567,"ACER":0.2717,"HTER":0.2317,"EER_on_this_set":0.23,"AUC":0.8556},"hsv+ycbcr+fft":{"dim":717,"devel_EER":0.1333,"APCER_print":0.06,"APCER_replay":0.1267,"APCER_max":0.1267,"BPCER":0.14,"ACER":0.1333,"HTER":0.1167,"EER_on_this_set":0.1067,"AUC":0.9449}}}}/*RESULTS_JSON_END*/;
+</script>
+
+<script id="fas-core">
+/* Core numerics: a JS port of fas/features.py (colour spaces, uniform LBP P=8 R=1,
+   FFT band energy), the exported linear SVM and a simplified synthetic generator.
+   Images are Uint8 RGB arrays of length 64*64*3 (row-major, like numpy HxWx3). */
+var FAS = (function () {
+  "use strict";
+  var N = 64;
+
+  // ---- colour spaces (same formulas and order as fas/features.py) ----
+  function pymod(a, b) { var m = a % b; if (m !== 0 && ((b < 0) !== (m < 0))) m += b; return m; }
+
+  function toChannels(rgb, space, n) {
+    n = n || N; var P = n * n, i, r, g, b;
+    if (space === "gray") {
+      var gy = new Float64Array(P);
+      for (i = 0; i < P; i++) { r = rgb[3*i]; g = rgb[3*i+1]; b = rgb[3*i+2]; gy[i] = r * 0.299 + g * 0.587 + b * 0.114; }
+      return [gy];
+    }
+    if (space === "ycbcr") {
+      var Y = new Float64Array(P), Cb = new Float64Array(P), Cr = new Float64Array(P);
+      for (i = 0; i < P; i++) {
+        r = rgb[3*i]; g = rgb[3*i+1]; b = rgb[3*i+2];
+        Y[i] = r * 0.299 + g * 0.587 + b * 0.114;
+        Cb[i] = (r * -0.168736 + g * -0.331264 + b * 0.5) + 128.0;
+        Cr[i] = (r * 0.5 + g * -0.418688 + b * -0.081312) + 128.0;
+      }
+      return [Y, Cb, Cr];
+    }
+    if (space === "hsv") {
+      var H = new Float64Array(P), S = new Float64Array(P), V = new Float64Array(P);
+      for (i = 0; i < P; i++) {
+        r = rgb[3*i] / 255.0; g = rgb[3*i+1] / 255.0; b = rgb[3*i+2] / 255.0;
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+        V[i] = mx; S[i] = mx > 0 ? d / mx : 0.0;
+        if (d > 0) {
+          if (mx === r) h = pymod((g - b) / d, 6.0);
+          else if (mx === g) h = (b - r) / d + 2.0;
+          else h = (r - g) / d + 4.0;
+        }
+        H[i] = pymod(h / 6.0, 1.0);
+      }
+      return [H, S, V];
+    }
+    throw new Error("unknown colour space " + space);
+  }
+
+  // ---- uniform LBP, P=8, R=1 (neighbour offsets exactly as Python rounds them) ----
+  var DY = [-0.0, -0.7071067812, -1.0, -0.7071067812, -0.0, 0.7071067812, 1.0, 0.7071067812];
+  var DX = [1.0, 0.7071067812, 0.0, -0.7071067812, -1.0, -0.7071067812, -0.0, 0.7071067812];
+  var TAPS = [];
+  (function () {
+    for (var p = 0; p < 8; p++) {
+      var dy = DY[p], dx = DX[p], y0 = Math.floor(dy), x0 = Math.floor(dx), fy = dy - y0, fx = dx - x0, t = [];
+      var ys = [[y0, 1.0 - fy], [y0 + 1, fy]], xs = [[x0, 1.0 - fx], [x0 + 1, fx]];
+      for (var a = 0; a < 2; a++) for (var c = 0; c < 2; c++) {
+        var w = ys[a][1] * xs[c][1];
+        if (w > 1e-12) t.push([ys[a][0], xs[c][0], w]);
+      }
+      TAPS.push(t);
+    }
+  })();
+  var LUT = (function () {
+    var lut = new Int32Array(256), nxt = 0;
+    for (var code = 0; code < 256; code++) {
+      var tr = 0;
+      for (var i = 0; i < 8; i++) if (((code >> i) & 1) !== ((code >> ((i + 1) % 8)) & 1)) tr++;
+      lut[code] = tr <= 2 ? nxt++ : 58;
+    }
+    return lut;
+  })();
+  var NBINS = 59;
+
+  /* uniform LBP label map (n-2)x(n-2) of one channel */
+  function lbpLabels(ch, n) {
+    n = n || N; var m = n - 2, out = new Int32Array(m * m), amax = 0, i;
+    for (i = 0; i < ch.length; i++) { var av = Math.abs(ch[i]); if (av > amax) amax = av; }
+    var tol = 1e-9 * Math.max(1.0, amax);
+    for (var y = 0; y < m; y++) for (var x = 0; x < m; x++) {
+      var cy = y + 1, cx = x + 1, c = ch[cy * n + cx], code = 0;
+      for (var p = 0; p < 8; p++) {
+        var t = TAPS[p], nb = 0;
+        for (var k = 0; k < t.length; k++) nb = nb + t[k][2] * ch[(cy + t[k][0]) * n + (cx + t[k][1])];
+        if ((nb - c) >= -tol) code |= (1 << p);
+      }
+      out[y * m + x] = LUT[code];
+    }
+    return out;
+  }
+  function lbpHist(ch, n) {
+    var lab = lbpLabels(ch, n), h = new Float64Array(NBINS), i;
+    for (i = 0; i < lab.length; i++) h[lab[i]]++;
+    for (i = 0; i < NBINS; i++) h[i] = h[i] / lab.length;
+    return h;
+  }
+
+  // ---- FFT band energy (port of fas.features.fft_band_energy, n_bands=8) ----
+  function fft1(re, im) { // in-place radix-2
+    var n = re.length, i, j, k, len;
+    for (i = 1, j = 0; i < n; i++) {
+      var bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) { var tr = re[i]; re[i] = re[j]; re[j] = tr; var ti = im[i]; im[i] = im[j]; im[j] = ti; }
+    }
+    for (len = 2; len <= n; len <<= 1) {
+      var ang = -2 * Math.PI / len;
+      for (i = 0; i < n; i += len) for (k = 0; k < len / 2; k++) {
+        var wr = Math.cos(ang * k), wi = Math.sin(ang * k);
+        var a = i + k, b = i + k + len / 2;
+        var xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+      }
+    }
+  }
+  var EDGES = [0.05, 0.16875, 0.2875, 0.40624999999999994, 0.525, 0.64375, 0.7625, 0.88125, 1.0];
+  function fftFeatures(gray, n) {
+    n = n || N; var P = n * n, i, y, x, mean = 0;
+    for (i = 0; i < P; i++) mean += gray[i];
+    mean /= P;
+    var han = new Float64Array(n);
+    for (i = 0; i < n; i++) han[i] = 0.5 + 0.5 * Math.cos(Math.PI * (1 - n + 2 * i) / (n - 1));
+    var re = new Float64Array(P), im = new Float64Array(P), rr = new Float64Array(n), ri = new Float64Array(n);
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) re[y * n + x] = (gray[y * n + x] - mean) * (han[y] * han[x]);
+    for (y = 0; y < n; y++) {
+      for (x = 0; x < n; x++) { rr[x] = re[y * n + x]; ri[x] = im[y * n + x]; }
+      fft1(rr, ri);
+      for (x = 0; x < n; x++) { re[y * n + x] = rr[x]; im[y * n + x] = ri[x]; }
+    }
+    for (x = 0; x < n; x++) {
+      for (y = 0; y < n; y++) { rr[y] = re[y * n + x]; ri[y] = im[y * n + x]; }
+      fft1(rr, ri);
+      for (y = 0; y < n; y++) { re[y * n + x] = rr[y]; im[y * n + x] = ri[y]; }
+    }
+    var h2 = n >> 1, total = 0, bands = new Float64Array(8), high = [];
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
+      var sy = (y + h2) % n, sx = (x + h2) % n;           // fftshift
+      var s = re[sy * n + sx] * re[sy * n + sx] + im[sy * n + sx] * im[sy * n + sx];
+      var rad = Math.hypot((y - h2) / (n / 2), (x - h2) / (n / 2));
+      if (rad <= 1.0) total += s;
+      for (var b = 0; b < 8; b++) if (rad >= EDGES[b] && rad < EDGES[b + 1]) bands[b] += s;
+      if (rad >= 0.4 && rad <= 1.0) high.push(s);
+    }
+    total += 1e-12;
+    var out = new Float64Array(9);
+    for (i = 0; i < 8; i++) out[i] = Math.log(bands[i] / total + 1e-12);
+    high.sort(function (p, q) { return p - q; });
+    var hm = high.length, med = hm % 2 ? high[(hm - 1) / 2] : (high[hm / 2 - 1] + high[hm / 2]) / 2;
+    out[8] = Math.log((high[hm - 1] + 1e-12) / (med + 1e-12));
+    return out;
+  }
+
+  // ---- web-model features and score ----
+  function features(rgb) {
+    var f = [], spaces = ["hsv", "ycbcr"];
+    for (var s = 0; s < 2; s++) {
+      var chans = toChannels(rgb, spaces[s]);
+      for (var c = 0; c < 3; c++) { var h = lbpHist(chans[c]); for (var k = 0; k < NBINS; k++) f.push(h[k]); }
+    }
+    var ff = fftFeatures(toChannels(rgb, "gray")[0]);
+    for (var j = 0; j < 9; j++) f.push(ff[j]);
+    return f;
+  }
+  function score(feat, model) {
+    var z = model.intercept, acc = 0;
+    for (var i = 0; i < feat.length; i++) {
+      var v = model.sqrt_features ? (feat[i] < 0 ? -Math.sqrt(-feat[i]) : Math.sqrt(feat[i])) : feat[i];
+      acc += ((v - model.mean[i]) / model.scale[i]) * model.coef[i];
+    }
+    return acc + z;
+  }
+
+  // ---- simplified port of fas.datasets.SyntheticFASGenerator ----
+  function rngFrom(seed) { // mulberry32 + Box-Muller
+    var a = seed >>> 0, spare = null;
+    function u() { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+    return {
+      u: u,
+      uni: function (lo, hi) { return lo + (hi - lo) * u(); },
+      norm: function (mu, sd) {
+        if (spare !== null) { var s0 = spare; spare = null; return mu + sd * s0; }
+        var r, x, y; do { x = 2 * u() - 1; y = 2 * u() - 1; r = x * x + y * y; } while (r === 0 || r >= 1);
+        var f = Math.sqrt(-2 * Math.log(r) / r); spare = y * f; return mu + sd * x * f;
+      }
+    };
+  }
+  function gauss1d(sig) {
+    var rad = Math.floor(4 * sig + 0.5), k = new Float64Array(2 * rad + 1), s = 0;
+    for (var i = -rad; i <= rad; i++) { k[i + rad] = Math.exp(-0.5 * i * i / (sig * sig)); s += k[i + rad]; }
+    for (i = 0; i < k.length; i++) k[i] /= s;
+    return { k: k, r: rad };
+  }
+  function reflect(i, n) { while (i < 0 || i >= n) { if (i < 0) i = -i - 1; if (i >= n) i = 2 * n - i - 1; } return i; }
+  function blur(plane, n, sig) { // scipy-like gaussian_filter, mode "reflect"
+    if (sig <= 0.05) return plane;
+    var g = gauss1d(sig), tmp = new Float64Array(n * n), out = new Float64Array(n * n), x, y, j, s;
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) { s = 0; for (j = -g.r; j <= g.r; j++) s += g.k[j + g.r] * plane[y * n + reflect(x + j, n)]; tmp[y * n + x] = s; }
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) { s = 0; for (j = -g.r; j <= g.r; j++) s += g.k[j + g.r] * tmp[reflect(y + j, n) * n + x]; out[y * n + x] = s; }
+    return out;
+  }
+  function normNoise(rng, n, sig) {
+    var a = new Float64Array(n * n), i, m = 0, v = 0;
+    for (i = 0; i < a.length; i++) a[i] = rng.norm(0, 1);
+    if (sig > 0) a = blur(a, n, sig);
+    for (i = 0; i < a.length; i++) m += a[i];
+    m /= a.length;
+    for (i = 0; i < a.length; i++) v += (a[i] - m) * (a[i] - m);
+    var sd = Math.sqrt(v / a.length) + 1e-12;
+    for (i = 0; i < a.length; i++) a[i] /= sd;
+    return a;
+  }
+  function hsv2rgb(h, s, v) {
+    var i = Math.floor(h * 6) % 6, f = h * 6 - Math.floor(h * 6), p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+    return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i];
+  }
+  function planes(n) { return [new Float64Array(n * n), new Float64Array(n * n), new Float64Array(n * n)]; }
+  function clip(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function scene(rng, n) {
+    var img = planes(n), i, y, x, c;
+    var bg = [rng.uni(30, 220), rng.uni(30, 220), rng.uni(30, 220)], ang = rng.uni(0, 2 * Math.PI);
+    var gcol = [rng.uni(-50, 50), rng.uni(-50, 50), rng.uni(-50, 50)];
+    var blob = normNoise(rng, n, n / 8), bamp = rng.uni(0, 15);
+    var cx = rng.norm(0, 0.07), cy = rng.norm(0, 0.07), ax = rng.uni(0.55, 0.75), ay = ax * rng.uni(1.15, 1.4);
+    var L = [rng.norm(0, 0.5), rng.norm(0, 0.5), Math.abs(rng.norm(0, 0.5)) + 1.0];
+    var ln = Math.hypot(L[0], L[1], L[2]); L = [L[0] / ln, L[1] / ln, L[2] / ln];
+    var amb = rng.uni(0.25, 0.45), dif = rng.uni(0.5, 0.8);
+    var skin = hsv2rgb(rng.uni(0.02, 0.10), rng.uni(0.25, 0.6), rng.uni(0.45, 0.95)).map(function (q) { return q * 255; });
+    var eyeY = -0.2 + rng.norm(0, 0.03), eyeDx = 0.33 + rng.norm(0, 0.03), mouthY = 0.45 + rng.norm(0, 0.03);
+    var fine = normNoise(rng, n, 0.7), fa = rng.uni(1.5, 7), coarse = normNoise(rng, n, 3.0), ca = rng.uni(1.5, 7);
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
+      i = y * n + x;
+      var yy = -1 + 2 * y / (n - 1), xx = -1 + 2 * x / (n - 1);
+      var grad = Math.cos(ang) * xx + Math.sin(ang) * yy;
+      var u = (xx - cx) / ax, v = (yy - cy) / ay, d = u * u + v * v;
+      var mask = 1 / (1 + Math.exp(-(1 - d) / 0.04)), nz = Math.sqrt(clip(1 - d, 0, 1));
+      var shade = amb + dif * Math.max(0, -u * L[0] - v * L[1] + nz * L[2]);
+      var feat = 1, s2;
+      for (var sx = -1; sx <= 1; sx += 2) {
+        var ex = sx * eyeDx;
+        s2 = Math.pow((u - ex) / 0.16, 2) + Math.pow((v - eyeY) / 0.07, 2); feat *= 1 - 0.65 * Math.exp(-s2 * 2);
+        s2 = Math.pow((u - ex) / 0.22, 2) + Math.pow((v - eyeY + 0.15) / 0.035, 2); feat *= 1 - 0.35 * Math.exp(-s2 * 2);
+      }
+      s2 = Math.pow(u / 0.28, 2) + Math.pow((v - mouthY) / 0.06, 2); feat *= 1 - 0.4 * Math.exp(-s2 * 2);
+      s2 = Math.pow(u / 0.06, 2) + Math.pow((v - 0.12) / 0.18, 2); feat *= 1 - 0.12 * Math.exp(-s2 * 2);
+      var tex = fine[i] * fa + coarse[i] * ca;
+      for (c = 0; c < 3; c++) {
+        var b = bg[c] + grad * gcol[c] + blob[i] * bamp, f = skin[c] * shade * feat + tex;
+        img[c][i] = clip(mask * f + (1 - mask) * b, 0, 255);
+      }
+    }
+    return img;
+  }
+  function printAttack(rng, img, s, n) {
+    var out = planes(n), i, c, P = n * n, sat = 1 - clip(0.5 * s, 0, 0.9), con = 1 - clip(0.3 * s, 0, 0.8);
+    var tint = s * rng.uni(0, 12), tc = [1.0, 0.8, 0.4], ang = rng.uni(0, Math.PI / 2), per = rng.uni(2.2, 4.0), mu = 0;
+    for (i = 0; i < P; i++) { var g = (img[0][i] + img[1][i] + img[2][i]) / 3; for (c = 0; c < 3; c++) { out[c][i] = g + (img[c][i] - g) * sat; mu += out[c][i]; } }
+    mu /= 3 * P;
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      i = y * n + x;
+      var a = Math.cos(ang) * x + Math.sin(ang) * y, b = -Math.sin(ang) * x + Math.cos(ang) * y;
+      var dots = 0.5 * (Math.cos(2 * Math.PI * a / per) + Math.cos(2 * Math.PI * b / per));
+      for (c = 0; c < 3; c++) out[c][i] = (mu + (out[c][i] - mu) * con + tint * tc[c]) * (1 + 0.25 * s * dots);
+    }
+    var sig = 0.2 + 0.8 * s * rng.uni(0.3, 1.0);
+    for (c = 0; c < 3; c++) { out[c] = blur(out[c], n, sig); for (i = 0; i < P; i++) out[c][i] = clip(out[c][i], 0, 255); }
+    return out;
+  }
+  function replayAttack(rng, img, s, n) {
+    var out = planes(n), i, c;
+    var gamma = Math.max(0.4, 1 + (rng.u() < 0.5 ? -1 : 1) * 0.35 * s), cast = rng.uni(0.5, 1.5), cc = [-0.06, 0.0, 0.1];
+    var ang = rng.uni(-0.3, 0.3), pix = rng.uni(1.9, 2.6), ang2 = rng.uni(0, Math.PI), bp = rng.uni(6, 20), ph = rng.uni(0, 2 * Math.PI);
+    var gy = rng.uni(0, n), gx = rng.uni(0, n), gs = rng.uni(0.15, 0.4) * n, ga = s * rng.uni(0.1, 0.35);
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      i = y * n + x;
+      var a = Math.cos(ang) * x + Math.sin(ang) * y, b = -Math.sin(ang) * x + Math.cos(ang) * y;
+      var grid = 0.5 * (Math.cos(2 * Math.PI * a / pix) + Math.cos(2 * Math.PI * b / pix));
+      var band = Math.cos(2 * Math.PI * (Math.cos(ang2) * x + Math.sin(ang2) * y) / bp + ph);
+      var glare = Math.exp(-((y - gy) * (y - gy) + (x - gx) * (x - gx)) / (2 * gs * gs));
+      for (c = 0; c < 3; c++) {
+        var v = Math.pow(clip(img[c][i] / 255, 0, 1), gamma) * (1 + s * cc[c] * cast);
+        v = v * (1 + 0.2 * s * grid + 0.1 * s * band) + ga * glare;
+        out[c][i] = clip(v * 255, 0, 255);
+      }
+    }
+    return out;
+  }
+  /* baseline-JPEG round trip (4:2:0, standard IJG tables) so JS images carry
+     block/quantisation artefacts like the Python generator's Pillow JPEG step */
+  var QL = [16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99];
+  var QC = [17,18,24,47,99,99,99,99,18,21,26,66,99,99,99,99,24,26,56,99,99,99,99,99,47,66,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99];
+  var COS8 = (function () { var t = new Float64Array(64); for (var x = 0; x < 8; x++) for (var u = 0; u < 8; u++) t[x * 8 + u] = Math.cos((2 * x + 1) * u * Math.PI / 16) * (u === 0 ? Math.SQRT1_2 : 1) / 2; return t; })();
+  function qtable(base, q) {
+    var sc = q < 50 ? 5000 / q : 200 - 2 * q;
+    return base.map(function (b) { return clip(Math.floor((b * sc + 50) / 100), 1, 255); });
+  }
+  function codePlane(p, w, Q) { // in place, w multiple of 8
+    var blk = new Float64Array(64), co = new Float64Array(64), bx, by, x, y, u, v, s;
+    for (by = 0; by < w; by += 8) for (bx = 0; bx < w; bx += 8) {
+      for (y = 0; y < 8; y++) for (x = 0; x < 8; x++) blk[y * 8 + x] = p[(by + y) * w + bx + x] - 128;
+      for (v = 0; v < 8; v++) for (u = 0; u < 8; u++) {
+        s = 0; for (y = 0; y < 8; y++) for (x = 0; x < 8; x++) s += blk[y * 8 + x] * COS8[x * 8 + u] * COS8[y * 8 + v];
+        co[v * 8 + u] = Math.round(s / Q[v * 8 + u]) * Q[v * 8 + u];
+      }
+      for (y = 0; y < 8; y++) for (x = 0; x < 8; x++) {
+        s = 0; for (v = 0; v < 8; v++) for (u = 0; u < 8; u++) s += co[v * 8 + u] * COS8[x * 8 + u] * COS8[y * 8 + v];
+        p[(by + y) * w + bx + x] = s + 128;
+      }
+    }
+  }
+  function jpeg(rgb, n, q) {
+    var P = n * n, h = n >> 1, Y = new Float64Array(P), Cb = new Float64Array(h * h), Cr = new Float64Array(h * h), i, x, y;
+    for (i = 0; i < P; i++) Y[i] = 0.299 * rgb[3*i] + 0.587 * rgb[3*i+1] + 0.114 * rgb[3*i+2];
+    for (y = 0; y < h; y++) for (x = 0; x < h; x++) {
+      var cb = 0, cr = 0;
+      for (var dy = 0; dy < 2; dy++) for (var dx = 0; dx < 2; dx++) {
+        i = (2 * y + dy) * n + 2 * x + dx;
+        var r = rgb[3*i], g = rgb[3*i+1], b = rgb[3*i+2];
+        cb += -0.168736 * r - 0.331264 * g + 0.5 * b + 128; cr += 0.5 * r - 0.418688 * g - 0.081312 * b + 128;
+      }
+      Cb[y * h + x] = cb / 4; Cr[y * h + x] = cr / 4;
+    }
+    codePlane(Y, n, qtable(QL, q)); var qc = qtable(QC, q); codePlane(Cb, h, qc); codePlane(Cr, h, qc);
+    var out = new Uint8Array(P * 3);
+    function up(C, yy, xx) { // bilinear chroma upsampling
+      var fy = clip((yy - 0.5) / 2, 0, h - 1), fx = clip((xx - 0.5) / 2, 0, h - 1), y0 = Math.floor(fy), x0 = Math.floor(fx);
+      var y1 = Math.min(y0 + 1, h - 1), x1 = Math.min(x0 + 1, h - 1), ay = fy - y0, ax = fx - x0;
+      return (C[y0 * h + x0] * (1 - ax) + C[y0 * h + x1] * ax) * (1 - ay) + (C[y1 * h + x0] * (1 - ax) + C[y1 * h + x1] * ax) * ay;
+    }
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
+      i = y * n + x;
+      var L = Y[i], cbv = up(Cb, y, x) - 128, crv = up(Cr, y, x) - 128;
+      out[3*i] = clip(Math.round(L + 1.402 * crv), 0, 255);
+      out[3*i+1] = clip(Math.round(L - 0.344136 * cbv - 0.714136 * crv), 0, 255);
+      out[3*i+2] = clip(Math.round(L + 1.772 * cbv), 0, 255);
+    }
+    return out;
+  }
+  function capture(rng, img, n) {
+    var wb = [rng.norm(1, 0.05), rng.norm(1, 0.05), rng.norm(1, 0.05)], ex = rng.uni(0.8, 1.15), off = rng.uni(-15, 15);
+    var sig = rng.uni(0, 1.1), ns = rng.uni(1.0, 5.0), P = n * n, rgb = new Uint8Array(P * 3), c, i;
+    for (c = 0; c < 3; c++) {
+      var p = new Float64Array(P);
+      for (i = 0; i < P; i++) p[i] = img[c][i] * wb[c] * ex + off;
+      p = blur(p, n, sig);
+      for (i = 0; i < P; i++) rgb[3 * i + c] = Math.floor(clip(p[i] + rng.norm(0, ns), 0, 255));
+    }
+    return jpeg(rgb, n, 55 + Math.floor(rng.u() * 41));
+  }
+  /* one face, three presentations; the camera uses the same random draw for all three */
+  function generateTriplet(seed, strength, n) {
+    n = n || N;
+    var base = scene(rngFrom(seed), n), camSeed = (seed * 7919 + 17) >>> 0;
+    return {
+      bona_fide: capture(rngFrom(camSeed), base, n),
+      print: capture(rngFrom(camSeed), printAttack(rngFrom(seed + 101), base, strength, n), n),
+      replay: capture(rngFrom(camSeed), replayAttack(rngFrom(seed + 202), base, strength, n), n)
+    };
+  }
+
+  return { N: N, NBINS: NBINS, toChannels: toChannels, lbpLabels: lbpLabels, lbpHist: lbpHist,
+           fftFeatures: fftFeatures, features: features, score: score, generateTriplet: generateTriplet };
+})();
+</script>
+
+<script id="fas-ui">
+(function () {
+  "use strict";
+  if (typeof document === "undefined") return;
+  var M = FAS_MODEL, R = FAS_RESULTS, N = FAS.N;
+  var KINDS = [["bona_fide", "Bona fide"], ["print", "Print attack"], ["replay", "Replay attack"]];
+  var state = { seed: 2020, strength: 1.2, space: "hsv", own: null };
+  function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function pct(x) { return (100 * x).toFixed(1); }
+
+  // ---- build sample cards ----
+  var box = document.getElementById("samples");
+  KINDS.forEach(function (k) {
+    var d = document.createElement("div");
+    d.className = "card sample"; d.id = "card-" + k[0];
+    d.innerHTML = '<h3><span class="ttl">' + k[1] + '</span><small class="truth"></small></h3>' +
+      '<div class="pics"><figure><canvas class="px img" width="64" height="64"></canvas><figcaption>image (64×64)</figcaption></figure>' +
+      '<figure><canvas class="px lbp" width="62" height="62"></canvas><figcaption class="lbpcap">uniform LBP labels</figcaption></figure></div>' +
+      '<canvas class="hist"></canvas><div class="small muted histcap"></div>' +
+      '<div class="score"><div>Liveness score <b class="sv"></b> · threshold <span class="tv"></span></div>' +
+      '<div class="bar"><div class="fill"></div><div class="thr"></div></div>' +
+      '<div>Decision: <span class="verdict"></span></div></div>';
+    box.appendChild(d);
+  });
+
+  function drawImg(cv, rgb) {
+    var ctx = cv.getContext("2d"), id = ctx.createImageData(N, N);
+    for (var i = 0; i < N * N; i++) { id.data[4*i] = rgb[3*i]; id.data[4*i+1] = rgb[3*i+1]; id.data[4*i+2] = rgb[3*i+2]; id.data[4*i+3] = 255; }
+    ctx.putImageData(id, 0, 0);
+  }
+  function drawLabels(cv, lab) {
+    var m = N - 2, ctx = cv.getContext("2d"), id = ctx.createImageData(m, m);
+    for (var i = 0; i < m * m; i++) { var v = lab[i] === 58 ? 0 : 40 + Math.round(215 * lab[i] / 57); id.data[4*i] = id.data[4*i+1] = id.data[4*i+2] = v; id.data[4*i+3] = 255; }
+    ctx.putImageData(id, 0, 0);
+  }
+  function fitCanvas(cv) {
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 120;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h };
+  }
+  var NAMES = { gray: ["Gray"], hsv: ["H", "S", "V"], ycbcr: ["Y", "Cb", "Cr"] };
+  function drawHist(cv, hists, names) {
+    var f = fitCanvas(cv), ctx = f.ctx, w = f.w, h = f.h, cols = [css("--c0"), css("--c1"), css("--c2")];
+    ctx.clearRect(0, 0, w, h);
+    var nb = 59, total = nb * hists.length, gap = 4, bw = (w - gap * (hists.length - 1)) / total, top = 14, base = h - 2, mx = 0;
+    hists.forEach(function (hh) { for (var i = 0; i < nb; i++) mx = Math.max(mx, Math.sqrt(hh[i])); });
+    ctx.font = "11px system-ui,sans-serif"; ctx.textBaseline = "top";
+    hists.forEach(function (hh, c) {
+      var x0 = c * (nb * bw + gap);
+      ctx.fillStyle = cols[c % 3];
+      for (var i = 0; i < nb; i++) { var bh = (base - top) * Math.sqrt(hh[i]) / (mx || 1); ctx.fillRect(x0 + i * bw, base - bh, Math.max(bw - 0.4, 0.6), bh); }
+      ctx.fillStyle = css("--muted"); ctx.fillText(names[c], x0 + 2, 0);
+    });
+  }
+
+  function analyse(kind, rgb, truth) {
+    var card = document.getElementById("card-" + kind);
+    drawImg(card.querySelector("canvas.img"), rgb);
+    var chans = FAS.toChannels(rgb, state.space), names = NAMES[state.space];
+    var hists = chans.map(function (ch) { return FAS.lbpHist(ch); });
+    drawLabels(card.querySelector("canvas.lbp"), FAS.lbpLabels(chans[state.space === "hsv" ? 1 : 0]));
+    card.querySelector(".lbpcap").textContent = "uniform LBP labels (" + names[state.space === "hsv" ? 1 : 0] + ")";
+    drawHist(card.querySelector("canvas.hist"), hists, names);
+    card.querySelector(".histcap").textContent = "59-bin uniform LBP(8,1) histogram per " + (names.length > 1 ? "channel" : "image") + " (bar height ∝ √frequency; last bin = non-uniform)";
+    card.querySelector(".truth").textContent = truth;
+    if (!M) return;
+    var s = FAS.score(FAS.features(rgb), M), thr = M.threshold, lo = -3, hi = 3;
+    var pos = function (v) { return 100 * (clamp(v, lo, hi) - lo) / (hi - lo); };
+    var live = s >= thr;
+    card.querySelector(".sv").textContent = s.toFixed(3);
+    card.querySelector(".tv").textContent = thr.toFixed(3);
+    var fill = card.querySelector(".fill"); fill.style.width = pos(s) + "%"; fill.style.background = live ? css("--ok") : css("--bad");
+    card.querySelector(".thr").style.left = "calc(" + pos(thr) + "% - 1px)";
+    var vd = card.querySelector(".verdict"); vd.textContent = live ? "bona fide (live)" : "attack (spoof)"; vd.className = "verdict " + (live ? "ok" : "bad");
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  function render() {
+    var t = FAS.generateTriplet(state.seed, state.strength);
+    analyse("bona_fide", state.own || t.bona_fide, state.own ? "your image" : "truth: live");
+    analyse("print", t.print, "truth: attack");
+    analyse("replay", t.replay, "truth: attack");
+    document.getElementById("card-bona_fide").querySelector(".ttl").textContent = state.own ? "Your image" : "Bona fide";
+    document.getElementById("seedinfo").textContent = "Face seed " + state.seed + " · attack strength " + state.strength.toFixed(2) +
+      " (the Python generator draws strength × U(0.1, 1) per image, default 2.0)";
+  }
+
+  document.getElementById("gen").addEventListener("click", function () { state.seed = (Math.random() * 1e9) >>> 0; state.own = null; render(); });
+  var sev = document.getElementById("sev");
+  var pending = false;
+  sev.addEventListener("input", function () {
+    state.strength = parseFloat(sev.value); document.getElementById("sevv").textContent = state.strength.toFixed(2);
+    if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; render(); }); }
+  });
+  document.getElementById("space").addEventListener("change", function (e) { state.space = e.target.value; render(); });
+  document.getElementById("file").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function () {
+      var cv = document.createElement("canvas"); cv.width = cv.height = N;
+      var ctx = cv.getContext("2d"), s = Math.min(im.width, im.height);
+      ctx.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, N, N);   // centre square crop
+      var d = ctx.getImageData(0, 0, N, N).data, rgb = new Uint8Array(N * N * 3);
+      for (var i = 0; i < N * N; i++) { rgb[3*i] = d[4*i]; rgb[3*i+1] = d[4*i+1]; rgb[3*i+2] = d[4*i+2]; }
+      state.own = rgb; URL.revokeObjectURL(url); render();
+    };
+    im.src = url;
+  });
+
+  // ---- model info ----
+  if (M) {
+    var t = M.test;
+    document.getElementById("modelinfo").innerHTML =
+      "The score comes from a real model trained with this repository's Python code (<code>tools/export_web_model.py</code>): " +
+      "uniform LBP(8,1) histograms of the 6 HSV and YCbCr channels plus the 9 FFT band features (" + M.n_features + " values), Hellinger map, " +
+      "standardisation and a linear SVM (C = " + M.C + "). It was trained on 600 synthetic images (300 bona fide, 150 print, 150 replay, seed 2020); " +
+      "the threshold " + M.threshold.toFixed(3) + " is the devel-set EER point (devel EER " + pct(M.devel_EER) + "%). " +
+      "<b>On the synthetic test split:</b> APCER print " + pct(t.APCER_print) + "%, APCER replay " + pct(t.APCER_replay) + "%, BPCER " + pct(t.BPCER) +
+      "%, ACER " + pct(t.ACER) + "%, HTER " + pct(t.HTER) + "%, EER " + pct(t.EER_on_this_set) + "%, AUC " + t.AUC.toFixed(3) + ". " +
+      "The JavaScript features were checked against the Python features on stored reference images (<code>tools/check_web_features.js</code>): LBP histograms match exactly, FFT features and scores to floating-point precision. Score ≥ threshold → bona fide.";
+  }
+
+  // ---- results ----
+  var LABEL = { "gray": "LBP gray", "hsv": "LBP HSV", "ycbcr": "LBP YCbCr", "hsv+ycbcr": "LBP HSV+YCbCr", "fft": "FFT bands", "lpq-gray": "LPQ gray", "hsv+ycbcr+fft": "LBP HSV+YCbCr+FFT" };
+  var SHORT = { "gray": "Gray", "hsv": "HSV", "ycbcr": "YCbCr", "hsv+ycbcr": "HSV+YCbCr", "fft": "FFT", "lpq-gray": "LPQ", "hsv+ycbcr+fft": "HSV+YCbCr +FFT" };
+  function barChart(cv, lg, rows, series) {
+    var cols = [css("--c0"), css("--c1"), css("--c2")];
+    lg.innerHTML = series.map(function (s, i) { return '<span><i style="background:' + cols[i] + '"></i>' + s[1] + "</span>"; }).join("");
+    var f = fitCanvas(cv), ctx = f.ctx, w = f.w, h = f.h, L = 30, B = 46, T = 8, Rm = 4;
+    ctx.clearRect(0, 0, w, h);
+    var mx = 0; rows.forEach(function (r) { series.forEach(function (s) { mx = Math.max(mx, r[1][s[0]]); }); });
+    mx = Math.ceil(mx * 100 / 5) * 5 || 5;
+    ctx.font = "11px system-ui,sans-serif"; ctx.fillStyle = css("--muted"); ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1;
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (var g = 0; g <= mx; g += 5) { var y = T + (h - T - B) * (1 - g / mx); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - Rm, y); ctx.stroke(); ctx.fillText(g, L - 4, y); }
+    var gw = (w - L - Rm) / rows.length, bw = gw * 0.78 / series.length;
+    rows.forEach(function (r, i) {
+      series.forEach(function (s, j) {
+        var v = 100 * r[1][s[0]], bh = (h - T - B) * v / mx, x = L + i * gw + gw * 0.11 + j * bw;
+        ctx.fillStyle = cols[j]; ctx.fillRect(x, h - B - bh, bw - 1, bh);
+      });
+      ctx.fillStyle = css("--muted"); ctx.textAlign = "center"; ctx.textBaseline = "top";
+      var words = SHORT[r[0]].split(" "), cx = L + i * gw + gw / 2;
+      words.forEach(function (wd, k) { ctx.fillText(wd, cx, h - B + 5 + 13 * k); });
+    });
+  }
+  function drawCharts() {
+    if (!R) return;
+    var rows = Object.keys(R.results.svm).map(function (k) { return [k, R.results.svm[k]]; });
+    barChart(document.getElementById("chart1"), document.getElementById("lg1"), rows, [["ACER", "ACER"], ["HTER", "HTER"], ["EER_on_this_set", "test EER"]]);
+    barChart(document.getElementById("chart2"), document.getElementById("lg2"), rows, [["APCER_print", "APCER print"], ["APCER_replay", "APCER replay"], ["BPCER", "BPCER"]]);
+  }
+  if (R) {
+    var c = R.config;
+    document.getElementById("resintro").innerHTML = "<b>" + R.warning + "</b> Default run of <code>run_demo.py</code>: each split has " + c.n_bona_fide_per_split +
+      " bona fide + " + c.n_per_attack_type_per_split + " print + " + c.n_per_attack_type_per_split + " replay images (seed " + c.seed + ", severity " + c.severity +
+      "). Features use LBP radii 1 and 2. C and the threshold are chosen on devel; the metrics are on test.";
+    var html = "<thead><tr><th>Classifier · features</th><th>dim</th><th>APCER print</th><th>APCER replay</th><th>APCER max</th><th>BPCER</th><th>ACER</th><th>HTER</th><th>test EER</th><th>devel EER</th><th>AUC</th></tr></thead><tbody>";
+    ["svm", "logreg"].forEach(function (clf) {
+      var rs = R.results[clf], best = null;
+      Object.keys(rs).forEach(function (k) { if (!best || rs[k].ACER < rs[best].ACER) best = k; });
+      Object.keys(rs).forEach(function (k) {
+        var r = rs[k];
+        html += '<tr' + (k === best ? ' class="best"' : "") + "><td>" + (clf === "svm" ? "Linear SVM" : "Logistic reg.") + " · " + LABEL[k] + "</td><td>" + r.dim + "</td><td>" +
+          [r.APCER_print, r.APCER_replay, r.APCER_max, r.BPCER, r.ACER, r.HTER, r.EER_on_this_set, r.devel_EER].map(pct).join("</td><td>") + "</td><td>" + r.AUC.toFixed(3) + "</td></tr>";
+      });
+    });
+    document.getElementById("restable").innerHTML = html + "</tbody>";
+  }
+
+  render(); drawCharts();
+  var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { render(); drawCharts(); }, 150); });
+  if (window.matchMedia) { var mq = window.matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", function () { render(); drawCharts(); }); }
+})();
+</script>
+</body>
+</html>

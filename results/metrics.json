@@ -1,0 +1,319 @@
+{
+ "WARNING": "SYNTHETIC procedurally generated data - these numbers do NOT reflect real-world PAD performance.",
+ "config": {
+  "n_bona_fide_per_split": 300,
+  "n_per_attack_type_per_split": 150,
+  "attack_types": [
+   "print",
+   "replay"
+  ],
+  "image_size": 64,
+  "seed": 2020,
+  "severity": 2.0,
+  "lbp": "uniform LBP P=8, R in {1,2}, global histogram per channel",
+  "protocol": "train on train; C and threshold (EER) chosen on devel; metrics on test",
+  "python": "3.12.3",
+  "numpy": "1.26.4"
+ },
+ "results": {
+  "svm": {
+   "gray": {
+    "feature_set": "lbp-gray",
+    "classifier": "svm",
+    "C": 0.01,
+    "n_features": 118,
+    "devel_EER": 0.15,
+    "threshold_from_devel": 0.1343,
+    "test": {
+     "threshold": 0.1343,
+     "APCER_print": 0.14,
+     "APCER_replay": 0.1867,
+     "APCER_max": 0.1867,
+     "APCER_pooled": 0.1633,
+     "BPCER": 0.1433,
+     "ACER": 0.165,
+     "HTER": 0.1533,
+     "EER_on_this_set": 0.1567,
+     "AUC": 0.9069
+    },
+    "feature_seconds": 0.0
+   },
+   "hsv": {
+    "feature_set": "lbp-hsv",
+    "classifier": "svm",
+    "C": 0.01,
+    "n_features": 354,
+    "devel_EER": 0.1633,
+    "threshold_from_devel": 0.139,
+    "test": {
+     "threshold": 0.139,
+     "APCER_print": 0.1133,
+     "APCER_replay": 0.1533,
+     "APCER_max": 0.1533,
+     "APCER_pooled": 0.1333,
+     "BPCER": 0.16,
+     "ACER": 0.1567,
+     "HTER": 0.1467,
+     "EER_on_this_set": 0.1467,
+     "AUC": 0.9296
+    },
+    "feature_seconds": 0.0
+   },
+   "ycbcr": {
+    "feature_set": "lbp-ycbcr",
+    "classifier": "svm",
+    "C": 0.01,
+    "n_features": 354,
+    "devel_EER": 0.1567,
+    "threshold_from_devel": 0.1383,
+    "test": {
+     "threshold": 0.1383,
+     "APCER_print": 0.1,
+     "APCER_replay": 0.1733,
+     "APCER_max": 0.1733,
+     "APCER_pooled": 0.1367,
+     "BPCER": 0.18,
+     "ACER": 0.1767,
+     "HTER": 0.1583,
+     "EER_on_this_set": 0.15,
+     "AUC": 0.9197
+    },
+    "feature_seconds": 0.0
+   },
+   "hsv+ycbcr": {
+    "feature_set": "lbp-hsv+ycbcr",
+    "classifier": "svm",
+    "C": 0.001,
+    "n_features": 708,
+    "devel_EER": 0.15,
+    "threshold_from_devel": 0.2416,
+    "test": {
+     "threshold": 0.2416,
+     "APCER_print": 0.0667,
+     "APCER_replay": 0.1667,
+     "APCER_max": 0.1667,
+     "APCER_pooled": 0.1167,
+     "BPCER": 0.1667,
+     "ACER": 0.1667,
+     "HTER": 0.1417,
+     "EER_on_this_set": 0.1267,
+     "AUC": 0.9304
+    },
+    "feature_seconds": 0.0
+   },
+   "fft": {
+    "feature_set": "fft",
+    "classifier": "svm",
+    "C": 1.0,
+    "n_features": 9,
+    "devel_EER": 0.1867,
+    "threshold_from_devel": 0.1561,
+    "test": {
+     "threshold": 0.1561,
+     "APCER_print": 0.1267,
+     "APCER_replay": 0.2,
+     "APCER_max": 0.2,
+     "APCER_pooled": 0.1633,
+     "BPCER": 0.1667,
+     "ACER": 0.1833,
+     "HTER": 0.165,
+     "EER_on_this_set": 0.1667,
+     "AUC": 0.9177
+    },
+    "feature_seconds": 0.0
+   },
+   "lpq-gray": {
+    "feature_set": "lpq-gray",
+    "classifier": "svm",
+    "C": 0.001,
+    "n_features": 256,
+    "devel_EER": 0.1933,
+    "threshold_from_devel": 0.0962,
+    "test": {
+     "threshold": 0.0962,
+     "APCER_print": 0.2933,
+     "APCER_replay": 0.1333,
+     "APCER_max": 0.2933,
+     "APCER_pooled": 0.2133,
+     "BPCER": 0.2567,
+     "ACER": 0.275,
+     "HTER": 0.235,
+     "EER_on_this_set": 0.2333,
+     "AUC": 0.8539
+    },
+    "feature_seconds": 0.0
+   },
+   "hsv+ycbcr+fft": {
+    "feature_set": "lbp-hsv+ycbcr+fft",
+    "classifier": "svm",
+    "C": 0.001,
+    "n_features": 717,
+    "devel_EER": 0.14,
+    "threshold_from_devel": 0.2361,
+    "test": {
+     "threshold": 0.2361,
+     "APCER_print": 0.0667,
+     "APCER_replay": 0.1467,
+     "APCER_max": 0.1467,
+     "APCER_pooled": 0.1067,
+     "BPCER": 0.13,
+     "ACER": 0.1383,
+     "HTER": 0.1183,
+     "EER_on_this_set": 0.1167,
+     "AUC": 0.9384
+    },
+    "feature_seconds": 0.0
+   }
+  },
+  "logreg": {
+   "gray": {
+    "feature_set": "lbp-gray",
+    "classifier": "logreg",
+    "C": 0.1,
+    "n_features": 118,
+    "devel_EER": 0.1467,
+    "threshold_from_devel": 0.2929,
+    "test": {
+     "threshold": 0.2929,
+     "APCER_print": 0.14,
+     "APCER_replay": 0.18,
+     "APCER_max": 0.18,
+     "APCER_pooled": 0.16,
+     "BPCER": 0.1433,
+     "ACER": 0.1617,
+     "HTER": 0.1517,
+     "EER_on_this_set": 0.1567,
+     "AUC": 0.9065
+    },
+    "feature_seconds": 0.0
+   },
+   "hsv": {
+    "feature_set": "lbp-hsv",
+    "classifier": "logreg",
+    "C": 0.01,
+    "n_features": 354,
+    "devel_EER": 0.1567,
+    "threshold_from_devel": 0.6,
+    "test": {
+     "threshold": 0.6,
+     "APCER_print": 0.1,
+     "APCER_replay": 0.2267,
+     "APCER_max": 0.2267,
+     "APCER_pooled": 0.1633,
+     "BPCER": 0.2,
+     "ACER": 0.2133,
+     "HTER": 0.1817,
+     "EER_on_this_set": 0.1733,
+     "AUC": 0.9098
+    },
+    "feature_seconds": 0.0
+   },
+   "ycbcr": {
+    "feature_set": "lbp-ycbcr",
+    "classifier": "logreg",
+    "C": 0.1,
+    "n_features": 354,
+    "devel_EER": 0.16,
+    "threshold_from_devel": 0.5006,
+    "test": {
+     "threshold": 0.5006,
+     "APCER_print": 0.0867,
+     "APCER_replay": 0.1667,
+     "APCER_max": 0.1667,
+     "APCER_pooled": 0.1267,
+     "BPCER": 0.1833,
+     "ACER": 0.175,
+     "HTER": 0.155,
+     "EER_on_this_set": 0.15,
+     "AUC": 0.9214
+    },
+    "feature_seconds": 0.0
+   },
+   "hsv+ycbcr": {
+    "feature_set": "lbp-hsv+ycbcr",
+    "classifier": "logreg",
+    "C": 0.1,
+    "n_features": 708,
+    "devel_EER": 0.1433,
+    "threshold_from_devel": 0.5355,
+    "test": {
+     "threshold": 0.5355,
+     "APCER_print": 0.0933,
+     "APCER_replay": 0.1667,
+     "APCER_max": 0.1667,
+     "APCER_pooled": 0.13,
+     "BPCER": 0.14,
+     "ACER": 0.1533,
+     "HTER": 0.135,
+     "EER_on_this_set": 0.1333,
+     "AUC": 0.9367
+    },
+    "feature_seconds": 0.0
+   },
+   "fft": {
+    "feature_set": "fft",
+    "classifier": "logreg",
+    "C": 0.1,
+    "n_features": 9,
+    "devel_EER": 0.1867,
+    "threshold_from_devel": 0.2865,
+    "test": {
+     "threshold": 0.2865,
+     "APCER_print": 0.1867,
+     "APCER_replay": 0.2,
+     "APCER_max": 0.2,
+     "APCER_pooled": 0.1933,
+     "BPCER": 0.1433,
+     "ACER": 0.1717,
+     "HTER": 0.1683,
+     "EER_on_this_set": 0.17,
+     "AUC": 0.9137
+    },
+    "feature_seconds": 0.0
+   },
+   "lpq-gray": {
+    "feature_set": "lpq-gray",
+    "classifier": "logreg",
+    "C": 0.01,
+    "n_features": 256,
+    "devel_EER": 0.19,
+    "threshold_from_devel": 0.2197,
+    "test": {
+     "threshold": 0.2197,
+     "APCER_print": 0.2867,
+     "APCER_replay": 0.1267,
+     "APCER_max": 0.2867,
+     "APCER_pooled": 0.2067,
+     "BPCER": 0.2567,
+     "ACER": 0.2717,
+     "HTER": 0.2317,
+     "EER_on_this_set": 0.23,
+     "AUC": 0.8556
+    },
+    "feature_seconds": 0.0
+   },
+   "hsv+ycbcr+fft": {
+    "feature_set": "lbp-hsv+ycbcr+fft",
+    "classifier": "logreg",
+    "C": 0.1,
+    "n_features": 717,
+    "devel_EER": 0.1333,
+    "threshold_from_devel": 0.6305,
+    "test": {
+     "threshold": 0.6305,
+     "APCER_print": 0.06,
+     "APCER_replay": 0.1267,
+     "APCER_max": 0.1267,
+     "APCER_pooled": 0.0933,
+     "BPCER": 0.14,
+     "ACER": 0.1333,
+     "HTER": 0.1167,
+     "EER_on_this_set": 0.1067,
+     "AUC": 0.9449
+    },
+    "feature_seconds": 0.0
+   }
+  }
+ },
+ "runtime_seconds": 89.6
+}
