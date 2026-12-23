@@ -14,6 +14,14 @@ Everything is written in **numpy / scipy** (no scikit-learn, no deep-learning fr
 
 My M.Sc. thesis in Networks & Telecommunications (USTO-MB, Oran, Algeria, 2020), *"Identification de personnes par visage, robuste au spoofing"*, studied face recognition that holds up against spoofing. A related IWAISCA 2020 conference paper looked at CNN-based face anti-spoofing. This repository is a clean, open re-implementation of the classic **texture-based** baseline from that literature. It is written so that a CNN backbone can be plugged into the same evaluation protocol later. It is **not** the thesis code, and it does not reproduce the thesis or paper results.
 
+## Install as a package
+
+```bash
+pip install git+https://github.com/aiman-alfahad/face-anti-spoofing.git
+```
+
+or download the latest version from [Releases](https://github.com/aiman-alfahad/face-anti-spoofing/releases).
+
 ## Method
 
 | Stage | What is implemented | Where |

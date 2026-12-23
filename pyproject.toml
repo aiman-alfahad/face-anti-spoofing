@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "face-anti-spoofing-lbp"
+version = "1.0.0"
+description = "Colour-texture LBP face presentation-attack detection with ISO/IEC 30107-3 metrics"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Aiman Al-Fahad", email = "aimantelecom25@gmail.com"}]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.22", "scipy>=1.8", "matplotlib>=3.5", "Pillow>=9.0"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering",
+]
+
+[project.urls]
+Homepage = "https://github.com/aiman-alfahad/face-anti-spoofing"
+"Live demo" = "https://aiman-alfahad.github.io/face-anti-spoofing/"
+
+[tool.setuptools]
+packages = ["fas"]
